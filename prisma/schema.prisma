@@ -1,0 +1,506 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String            @id @default(cuid())
+  email             String            @unique
+  username          String            @unique
+  firstName         String
+  lastName          String
+  password          String
+  phoneNumber       String?
+  dateOfBirth       DateTime?
+  profileImage      String?
+  isEmailVerified   Boolean           @default(false)
+  isActive          Boolean           @default(true)
+  role              String            @default("USER")
+  department        String?
+  employeeId        String?           @unique
+  salary            Float?
+  hireDate          DateTime?
+  lastLogin         DateTime?
+  failedLoginAttempts Int             @default(0)
+  accountLocked     Boolean           @default(false)
+  lockoutUntil      DateTime?
+  twoFactorEnabled  Boolean           @default(false)
+  twoFactorSecret   String?
+  resetToken        String?
+  resetTokenExpiry  DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  orders            Order[]
+  payments          Payment[]
+  sessions          UserSession[]
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+  reports           Report[]
+  subscriptions     Subscription[]
+  apiKeys           ApiKey[]
+  documents         Document[]
+  
+  @@map("users")
+}
+
+model UserSession {
+  id          String   @id @default(cuid())
+  userId      String
+  sessionToken String  @unique
+  ipAddress   String?
+  userAgent   String?
+  isActive    Boolean  @default(true)
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("user_sessions")
+}
+
+model Order {
+  id                String          @id @default(cuid())
+  orderNumber       String          @unique
+  userId            String
+  status            OrderStatus     @default(PENDING)
+  totalAmount       Float
+  currency          String          @default("USD")
+  shippingAddress   String?
+  billingAddress    String?
+  orderDate         DateTime        @default(now())
+  shippedDate       DateTime?
+  deliveredDate     DateTime?
+  trackingNumber    String?
+  notes             String?
+  discount          Float?          @default(0)
+  tax               Float?          @default(0)
+  shippingCost      Float?          @default(0)
+  paymentMethod     String?
+  isGift            Boolean         @default(false)
+  giftMessage       String?
+  priority          OrderPriority   @default(NORMAL)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  
+  user              User            @relation(fields: [userId], references: [id])
+  items             OrderItem[]
+  payments          Payment[]
+  refunds           Refund[]
+  
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  productId   String
+  productName String
+  quantity    Int
+  unitPrice   Float
+  totalPrice  Float
+  sku         String?
+  
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+  
+  @@map("order_items")
+}
+
+model Product {
+  id                String        @id @default(cuid())
+  name              String
+  description       String?
+  sku               String        @unique
+  category          String
+  subcategory       String?
+  price             Float
+  costPrice         Float?
+  stockQuantity     Int           @default(0)
+  minStockLevel     Int           @default(0)
+  maxStockLevel     Int?
+  weight            Float?
+  dimensions        String?
+  isActive          Boolean       @default(true)
+  isFeatured        Boolean       @default(false)
+  tags              String?
+  brand             String?
+  model             String?
+  warranty          String?
+  images            String?
+  specifications    String?
+  seoTitle          String?
+  seoDescription    String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  orderItems        OrderItem[]
+  inventoryLogs     InventoryLog[]
+  
+  @@map("products")
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  userId            String
+  orderId           String?
+  amount            Float
+  currency          String          @default("USD")
+  paymentMethod     PaymentMethod
+  status            PaymentStatus   @default(PENDING)
+  transactionId     String?         @unique
+  gatewayResponse   String?
+  failureReason     String?
+  processedAt       DateTime?
+  refundedAmount    Float?          @default(0)
+  fees              Float?          @default(0)
+  metadata          String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  
+  user              User            @relation(fields: [userId], references: [id])
+  order             Order?          @relation(fields: [orderId], references: [id])
+  refunds           Refund[]
+  
+  @@map("payments")
+}
+
+model Refund {
+  id            String        @id @default(cuid())
+  paymentId     String
+  orderId       String?
+  amount        Float
+  reason        String
+  status        RefundStatus  @default(PENDING)
+  processedAt   DateTime?
+  refundMethod  String?
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  
+  payment       Payment       @relation(fields: [paymentId], references: [id])
+  order         Order?        @relation(fields: [orderId], references: [id])
+  
+  @@map("refunds")
+}
+
+model Report {
+  id                String          @id @default(cuid())
+  title             String
+  description       String?
+  type              ReportType
+  userId            String
+  parameters        Json?
+  data              Json
+  format            ReportFormat    @default(JSON)
+  status            ReportStatus    @default(PENDING)
+  generatedAt       DateTime?
+  expiresAt         DateTime?
+  downloadUrl       String?
+  isPublic          Boolean         @default(false)
+  tags              String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  
+  user              User            @relation(fields: [userId], references: [id])
+  
+  @@map("reports")
+}
+
+model Analytics {
+  id            String          @id @default(cuid())
+  eventType     String
+  eventData     Json
+  userId        String?
+  sessionId     String?
+  ipAddress     String?
+  userAgent     String?
+  referrer      String?
+  timestamp     DateTime        @default(now())
+  metadata      Json?
+  
+  @@map("analytics")
+}
+
+model Notification {
+  id            String              @id @default(cuid())
+  userId        String
+  title         String
+  message       String
+  type          NotificationType    @default(INFO)
+  channel       NotificationChannel @default(IN_APP)
+  isRead        Boolean             @default(false)
+  readAt        DateTime?
+  data          Json?
+  scheduledFor  DateTime?
+  sentAt        DateTime?
+  createdAt     DateTime            @default(now())
+  
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("notifications")
+}
+
+model AuditLog {
+  id            String      @id @default(cuid())
+  userId        String?
+  action        String
+  resource      String
+  resourceId    String?
+  oldValues     Json?
+  newValues     Json?
+  ipAddress     String?
+  userAgent     String?
+  timestamp     DateTime    @default(now())
+  metadata      Json?
+  
+  user          User?       @relation(fields: [userId], references: [id])
+  
+  @@map("audit_logs")
+}
+
+model Subscription {
+  id                String              @id @default(cuid())
+  userId            String
+  planName          String
+  planType          SubscriptionType
+  status            SubscriptionStatus  @default(ACTIVE)
+  startDate         DateTime            @default(now())
+  endDate           DateTime?
+  renewalDate       DateTime?
+  price             Float
+  currency          String              @default("USD")
+  billingCycle      BillingCycle        @default(MONTHLY)
+  features          Json?
+  limits            Json?
+  autoRenew         Boolean             @default(true)
+  cancelledAt       DateTime?
+  cancellationReason String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  user              User                @relation(fields: [userId], references: [id])
+  
+  @@map("subscriptions")
+}
+
+model ApiKey {
+  id            String      @id @default(cuid())
+  userId        String
+  name          String
+  keyHash       String      @unique
+  keyPreview    String
+  permissions   Json?
+  isActive      Boolean     @default(true)
+  lastUsed      DateTime?
+  usageCount    Int         @default(0)
+  rateLimit     Int?
+  expiresAt     DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("api_keys")
+}
+
+model Document {
+  id            String          @id @default(cuid())
+  userId        String
+  filename      String
+  originalName  String
+  mimeType      String
+  size          Int
+  category      DocumentCategory
+  tags          String?
+  description   String?
+  isPublic      Boolean         @default(false)
+  downloadUrl   String
+  uploadedAt    DateTime        @default(now())
+  metadata      Json?
+  
+  user          User            @relation(fields: [userId], references: [id])
+  
+  @@map("documents")
+}
+
+model InventoryLog {
+  id            String              @id @default(cuid())
+  productId     String
+  type          InventoryOperation
+  quantity      Int
+  previousStock Int
+  newStock      Int
+  reason        String?
+  reference     String?
+  timestamp     DateTime            @default(now())
+  metadata      Json?
+  
+  product       Product             @relation(fields: [productId], references: [id])
+  
+  @@map("inventory_logs")
+}
+
+model Integration {
+  id            String          @id @default(cuid())
+  name          String
+  type          IntegrationType
+  config        Json
+  isActive      Boolean         @default(true)
+  lastSync      DateTime?
+  syncInterval  Int?            // in minutes
+  errorCount    Int             @default(0)
+  lastError     String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  
+  @@map("integrations")
+}
+
+// Enums
+enum UserRole {
+  USER
+  ADMIN
+  MANAGER
+  EMPLOYEE
+  GUEST
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum OrderPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  DEBIT_CARD
+  PAYPAL
+  STRIPE
+  BANK_TRANSFER
+  CRYPTO
+  CASH
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ReportType {
+  SALES
+  FINANCIAL
+  INVENTORY
+  USER_ANALYTICS
+  SYSTEM_PERFORMANCE
+  AUDIT
+  CUSTOM
+}
+
+enum ReportFormat {
+  JSON
+  CSV
+  PDF
+  EXCEL
+  XML
+}
+
+enum ReportStatus {
+  PENDING
+  GENERATING
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+enum NotificationType {
+  INFO
+  WARNING
+  ERROR
+  SUCCESS
+  SYSTEM
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  PUSH
+}
+
+enum SubscriptionType {
+  BASIC
+  PREMIUM
+  ENTERPRISE
+  TRIAL
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  INACTIVE
+  CANCELLED
+  EXPIRED
+  SUSPENDED
+}
+
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum DocumentCategory {
+  INVOICE
+  CONTRACT
+  RECEIPT
+  REPORT
+  IMAGE
+  DOCUMENT
+  OTHER
+}
+
+enum InventoryOperation {
+  IN
+  OUT
+  ADJUSTMENT
+  RESERVED
+  RELEASED
+}
+
+enum IntegrationType {
+  PAYMENT
+  EMAIL
+  SMS
+  ANALYTICS
+  CRM
+  ERP
+  OTHER
+}

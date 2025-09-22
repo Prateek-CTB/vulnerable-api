@@ -1,0 +1,1159 @@
+openapi: 3.0.3
+info:
+  title: OWASP API Top 10 + Complex Vulnerabilities
+  description: |
+    Complete API collection covering OWASP API Security Top 10 (2023) plus 10 additional complex vulnerabilities.
+    
+    **WARNING**: This API contains intentionally vulnerable endpoints for educational and testing purposes only.
+    Do not deploy to production or any public environment.
+    
+    ## Vulnerabilities Covered:
+    - API1: Broken Object Level Authorization (BOLA/IDOR)
+    - API2: Broken Authentication
+    - API3: Broken Object Property Level Authorization
+    - API4: Unrestricted Resource Consumption
+    - API5: Broken Function Level Authorization
+    - API6: Unrestricted Access to Sensitive Business Flows
+    - API7: Server-Side Request Forgery (SSRF)
+    - API8: Security Misconfiguration
+    - API9: Improper Inventory Management
+    - API10: Unsafe Consumption of APIs
+    - SQL Injection (Basic & Complex)
+    - Cross-Site Scripting (Basic & Complex)
+    - Insecure Deserialization
+  version: 1.0.0
+  contact:
+    name: Security Testing Lab
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+tags:
+  - name: Health
+    description: Basic health check endpoints
+  - name: OWASP-API1
+    description: Broken Object Level Authorization (BOLA/IDOR)
+  - name: OWASP-API2
+    description: Broken Authentication
+  - name: OWASP-API3
+    description: Broken Object Property Level Authorization
+  - name: OWASP-API4
+    description: Unrestricted Resource Consumption
+  - name: OWASP-API5
+    description: Broken Function Level Authorization
+  - name: OWASP-API6
+    description: Unrestricted Access to Sensitive Business Flows
+  - name: OWASP-API7
+    description: Server-Side Request Forgery (SSRF)
+  - name: OWASP-API8
+    description: Security Misconfiguration
+  - name: OWASP-API9
+    description: Improper Inventory Management
+  - name: OWASP-API10
+    description: Unsafe Consumption of APIs
+  - name: SQL-Injection
+    description: SQL Injection vulnerabilities (Basic & Complex)
+  - name: XSS
+    description: Cross-Site Scripting vulnerabilities (Basic & Complex)
+  - name: Deserialization
+    description: Insecure Deserialization vulnerabilities
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health Check
+      description: Basic health check endpoint
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+
+  # OWASP API1: Broken Object Level Authorization
+  /users/{id}/profile:
+    get:
+      tags:
+        - OWASP-API1
+      summary: Get User Profile (BOLA/IDOR)
+      description: |
+        **VULNERABLE**: No ownership check allows access to any user's profile by changing the ID.
+        This demonstrates Insecure Direct Object Reference (IDOR) vulnerability.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User ID (vulnerable to IDOR)
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: User profile data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  user_id:
+                    type: integer
+                  email:
+                    type: string
+                  ssn:
+                    type: string
+        '404':
+          description: User not found
+        '500':
+          description: Server error
+
+  # OWASP API2: Broken Authentication
+  /auth/login:
+    post:
+      tags:
+        - OWASP-API2
+      summary: Login (Weak Authentication)
+      description: |
+        **VULNERABLE**: Predictable tokens, no expiry, no lockout, SQL injection possible.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  example: alice
+                password:
+                  type: string
+                  example: password1
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  token:
+                    type: string
+                    description: Predictable token format
+                  user:
+                    type: object
+                  note:
+                    type: string
+        '401':
+          description: Authentication failed
+        '500':
+          description: Server error
+
+  /auth/me:
+    get:
+      tags:
+        - OWASP-API2
+      summary: Get Current User (Weak Token Validation)
+      description: |
+        **VULNERABLE**: No signature validation, no expiry, predictable token format.
+      parameters:
+        - name: token
+          in: query
+          description: Authentication token
+          schema:
+            type: string
+            example: token-alice
+      responses:
+        '200':
+          description: User information
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  username:
+                    type: string
+                  role:
+                    type: string
+        '401':
+          description: Invalid token
+        '500':
+          description: Server error
+
+  # OWASP API3: Broken Object Property Level Authorization
+  /users/{id}:
+    put:
+      tags:
+        - OWASP-API3
+      summary: Update User (Mass Assignment)
+      description: |
+        **VULNERABLE**: Mass assignment allows setting any field including role, password, token.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  example: admin
+                token:
+                  type: string
+                  example: hacked-token
+                password:
+                  type: string
+                  example: newpassword123
+      responses:
+        '200':
+          description: User updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated:
+                    type: object
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  # OWASP API4: Unrestricted Resource Consumption
+  /reports/heavy:
+    get:
+      tags:
+        - OWASP-API4
+      summary: Heavy Report (No Rate Limiting)
+      description: |
+        **VULNERABLE**: No pagination, no rate limiting, CPU-intensive operations.
+      parameters:
+        - name: size
+          in: query
+          description: Computation size (no limits)
+          schema:
+            type: integer
+            default: 500000
+            example: 1000000
+      responses:
+        '200':
+          description: Heavy report data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: number
+                  usersCount:
+                    type: integer
+                  users:
+                    type: array
+                    items:
+                      type: object
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  # OWASP API5: Broken Function Level Authorization
+  /admin/stats:
+    get:
+      tags:
+        - OWASP-API5
+      summary: Admin Statistics (No Authorization)
+      description: |
+        **VULNERABLE**: Admin-only endpoint accessible without role verification.
+      responses:
+        '200':
+          description: Admin statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: integer
+                  comments:
+                    type: integer
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  # OWASP API6: Unrestricted Access to Sensitive Business Flows
+  /password/reset:
+    post:
+      tags:
+        - OWASP-API6
+      summary: Password Reset (No Verification)
+      description: |
+        **VULNERABLE**: Password reset without OTP, email verification, or rate limiting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  example: bob
+                newPassword:
+                  type: string
+                  example: hacked123!
+      responses:
+        '200':
+          description: Password reset successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  # OWASP API7: Server-Side Request Forgery
+  /fetch:
+    get:
+      tags:
+        - OWASP-API7
+      summary: Fetch URL (SSRF)
+      description: |
+        **VULNERABLE**: Fetches arbitrary URLs without allowlist or network controls.
+      parameters:
+        - name: url
+          in: query
+          required: true
+          description: URL to fetch (no restrictions)
+          schema:
+            type: string
+            example: https://httpbin.org/json
+      responses:
+        '200':
+          description: Fetched content
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: Server error
+
+  # OWASP API8: Security Misconfiguration
+  /config:
+    get:
+      tags:
+        - OWASP-API8
+      summary: Configuration (Information Disclosure)
+      description: |
+        **VULNERABLE**: Exposes sensitive database credentials and configuration.
+      responses:
+        '200':
+          description: Configuration data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  env:
+                    type: object
+                    properties:
+                      MYSQL_HOST:
+                        type: string
+                      MYSQL_USER:
+                        type: string
+                      MYSQL_PASSWORD:
+                        type: string
+                      MYSQL_DATABASE:
+                        type: string
+                  note:
+                    type: string
+
+  /boom:
+    get:
+      tags:
+        - OWASP-API8
+      summary: Error Handler (Stack Trace Disclosure)
+      description: |
+        **VULNERABLE**: Stack trace disclosure when debug parameter is set.
+      parameters:
+        - name: debug
+          in: query
+          description: Enable debug mode
+          schema:
+            type: string
+            example: "1"
+      responses:
+        '500':
+          description: Error with stack trace
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  note:
+                    type: string
+
+  # OWASP API9: Improper Inventory Management
+  /v1/users:
+    get:
+      tags:
+        - OWASP-API9
+      summary: Get Users v1 (Deprecated - Sensitive Data)
+      description: |
+        **VULNERABLE**: Deprecated endpoint still accessible, exposes passwords and tokens.
+      responses:
+        '200':
+          description: Users data with sensitive fields
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version:
+                    type: string
+                    example: v1
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        username:
+                          type: string
+                        password:
+                          type: string
+                        role:
+                          type: string
+                        token:
+                          type: string
+                  note:
+                    type: string
+
+  /v2/users:
+    get:
+      tags:
+        - OWASP-API9
+      summary: Get Users v2 (Current)
+      description: Current endpoint with less sensitive data exposure
+      responses:
+        '200':
+          description: Users data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version:
+                    type: string
+                    example: v2
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        username:
+                          type: string
+                        role:
+                          type: string
+
+  # OWASP API10: Unsafe Consumption of APIs
+  /price:
+    get:
+      tags:
+        - OWASP-API10
+      summary: Get Price (Unsafe External API)
+      description: |
+        **VULNERABLE**: Trusts external API response without validation, authentication, or allowlist.
+      parameters:
+        - name: source
+          in: query
+          required: true
+          description: External API URL
+          schema:
+            type: string
+            example: https://httpbin.org/json
+      responses:
+        '200':
+          description: Price calculation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  base:
+                    type: number
+                  discount:
+                    type: number
+                  isVip:
+                    type: boolean
+                  final:
+                    type: number
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  # Basic SQL Injection
+  /login:
+    get:
+      tags:
+        - SQL-Injection
+      summary: Login (SQL Injection)
+      description: |
+        **VULNERABLE**: String concatenation allows SQL injection.
+      parameters:
+        - name: username
+          in: query
+          description: Username (SQL injection possible)
+          schema:
+            type: string
+            example: "admin' -- "
+        - name: password
+          in: query
+          description: Password (SQL injection possible)
+          schema:
+            type: string
+            example: anything
+      responses:
+        '200':
+          description: Login result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  user:
+                    type: object
+                  note:
+                    type: string
+        '401':
+          description: Authentication failed
+        '500':
+          description: Server error
+
+  /search:
+    get:
+      tags:
+        - SQL-Injection
+      summary: Search (SQL Injection)
+      description: |
+        **VULNERABLE**: LIKE clause allows SQL injection.
+      parameters:
+        - name: term
+          in: query
+          description: Search term (SQL injection possible)
+          schema:
+            type: string
+            example: "' OR '1'='1"
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  # Basic XSS
+  /greet:
+    get:
+      tags:
+        - XSS
+      summary: Greet (Reflected XSS)
+      description: |
+        **VULNERABLE**: User input reflected in HTML without sanitization.
+      parameters:
+        - name: name
+          in: query
+          description: Name to greet (XSS possible)
+          schema:
+            type: string
+            example: "<script>alert('XSS')</script>"
+      responses:
+        '200':
+          description: Greeting page
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /comment:
+    post:
+      tags:
+        - XSS
+      summary: Post Comment (Stored XSS)
+      description: |
+        **VULNERABLE**: Stores user input without sanitization.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  example: "<script>alert('Stored XSS')</script>"
+      responses:
+        '200':
+          description: Comment posted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  note:
+                    type: string
+
+  /comments:
+    get:
+      tags:
+        - XSS
+      summary: View Comments (Stored XSS)
+      description: |
+        **VULNERABLE**: Renders stored comments without sanitization.
+      responses:
+        '200':
+          description: Comments page
+          content:
+            text/html:
+              schema:
+                type: string
+
+  # Complex XSS
+  /dashboard:
+    get:
+      tags:
+        - XSS
+      summary: Dashboard (DOM-based XSS)
+      description: |
+        **VULNERABLE**: DOM-based XSS using URL fragment manipulation.
+      parameters:
+        - name: section
+          in: query
+          description: Dashboard section
+          schema:
+            type: string
+            example: overview
+      responses:
+        '200':
+          description: Dashboard page
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /api/notifications:
+    post:
+      tags:
+        - XSS
+      summary: Post Notification (JSON XSS)
+      description: |
+        **VULNERABLE**: Stored XSS through JSON data injection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: Alert
+                message:
+                  type: string
+                  example: "<script>alert('JSON XSS')</script>"
+                priority:
+                  type: string
+                  example: high
+      responses:
+        '200':
+          description: Notification posted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  note:
+                    type: string
+
+    get:
+      tags:
+        - XSS
+      summary: Get Notifications (JSON XSS)
+      description: |
+        **VULNERABLE**: Returns JSON data without sanitization.
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      type: object
+                  note:
+                    type: string
+
+  /search/advanced:
+    get:
+      tags:
+        - XSS
+      summary: Advanced Search (Multi-context XSS)
+      description: |
+        **VULNERABLE**: Multiple encoding contexts without proper sanitization.
+      parameters:
+        - name: q
+          in: query
+          description: Query (XSS possible)
+          schema:
+            type: string
+            example: "<img src=x onerror=alert('Multi-context XSS')>"
+        - name: filters
+          in: query
+          description: Filters JSON (XSS possible)
+          schema:
+            type: string
+            example: '{"x":"<script>alert(\"JSON XSS\")</script>"}'
+        - name: sort
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            example: relevance
+      responses:
+        '200':
+          description: Search results page
+          content:
+            text/html:
+              schema:
+                type: string
+
+  # Complex SQL Injection
+  /api/orders:
+    get:
+      tags:
+        - SQL-Injection
+      summary: Get Orders (Time-based Blind SQLi)
+      description: |
+        **VULNERABLE**: Time-based blind SQL injection with stacked queries.
+      parameters:
+        - name: userId
+          in: query
+          description: User ID (SQL injection possible)
+          schema:
+            type: integer
+            example: 1
+        - name: status
+          in: query
+          description: Order status
+          schema:
+            type: string
+            example: active
+      responses:
+        '200':
+          description: Orders data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orders:
+                    type: array
+                    items:
+                      type: object
+                  query:
+                    type: string
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  /api/products:
+    get:
+      tags:
+        - SQL-Injection
+      summary: Get Products (Union-based SQLi)
+      description: |
+        **VULNERABLE**: Union-based SQL injection with information schema access.
+      parameters:
+        - name: category
+          in: query
+          description: Product category (SQL injection possible)
+          schema:
+            type: string
+            example: "' UNION SELECT table_name, column_name, 'x' FROM information_schema.columns --"
+        - name: limit
+          in: query
+          description: Result limit
+          schema:
+            type: integer
+            example: 10
+      responses:
+        '200':
+          description: Products data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items:
+                      type: object
+                  query:
+                    type: string
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  /api/reviews:
+    post:
+      tags:
+        - SQL-Injection
+      summary: Post Review (Second-order SQLi)
+      description: |
+        **VULNERABLE**: Stores user input that will be used in later queries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                productId:
+                  type: integer
+                  example: 1
+                rating:
+                  type: integer
+                  example: 5
+                comment:
+                  type: string
+                  example: "'; DROP TABLE users; --"
+      responses:
+        '200':
+          description: Review posted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  note:
+                    type: string
+
+  /api/reviews/summary:
+    get:
+      tags:
+        - SQL-Injection
+      summary: Get Review Summary (Second-order SQLi)
+      description: |
+        **VULNERABLE**: Uses previously stored data in new query (second-order injection).
+      parameters:
+        - name: productId
+          in: query
+          required: true
+          description: Product ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Review summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  summary:
+                    type: object
+                  total:
+                    type: integer
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  # Complex IDOR
+  /api/teams/{teamId}/members:
+    get:
+      tags:
+        - OWASP-API1
+      summary: Get Team Members (Complex IDOR)
+      description: |
+        **VULNERABLE**: Horizontal privilege escalation with role inheritance.
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          description: Team ID (IDOR possible)
+          schema:
+            type: integer
+            example: 2
+        - name: userId
+          in: query
+          description: User ID (should be from auth)
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Team members
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  team:
+                    type: object
+                  members:
+                    type: array
+                    items:
+                      type: object
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  /api/admin/users/{targetUserId}/impersonate:
+    get:
+      tags:
+        - OWASP-API1
+      summary: Impersonate User (Complex IDOR)
+      description: |
+        **VULNERABLE**: Vertical privilege escalation with admin impersonation.
+      parameters:
+        - name: targetUserId
+          in: path
+          required: true
+          description: Target user ID to impersonate
+          schema:
+            type: integer
+            example: 1
+        - name: adminUserId
+          in: query
+          description: Admin user ID (should be from JWT)
+          schema:
+            type: integer
+            example: 3
+      responses:
+        '200':
+          description: Impersonation token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  impersonationToken:
+                    type: string
+                  targetUser:
+                    type: object
+                  adminUser:
+                    type: object
+                  note:
+                    type: string
+        '404':
+          description: Target user not found
+        '500':
+          description: Server error
+
+  /api/documents:
+    get:
+      tags:
+        - OWASP-API1
+      summary: Get Documents (Complex IDOR)
+      description: |
+        **VULNERABLE**: Resource enumeration with pagination bypass.
+      parameters:
+        - name: page
+          in: query
+          description: Page number
+          schema:
+            type: integer
+            example: 1
+        - name: limit
+          in: query
+          description: Results per page
+          schema:
+            type: integer
+            example: 10
+        - name: userId
+          in: query
+          description: User ID filter (optional)
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Documents list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  documents:
+                    type: array
+                    items:
+                      type: object
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                      hasMore:
+                        type: boolean
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  # Insecure Deserialization
+  /api/settings:
+    post:
+      tags:
+        - Deserialization
+      summary: Set User Settings (Prototype Pollution)
+      description: |
+        **VULNERABLE**: Insecure deserialization with prototype pollution.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId:
+                  type: integer
+                  example: 1
+                settings:
+                  type: string
+                  example: '{"__proto__":{"isAdmin":true}}'
+      responses:
+        '200':
+          description: Settings saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  settings:
+                    type: object
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+  /api/settings/{userId}:
+    get:
+      tags:
+        - Deserialization
+      summary: Get User Settings (Prototype Pollution)
+      description: |
+        Check if prototype pollution affected the isAdmin property.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: User ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: User settings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  settings:
+                    type: object
+                  isAdmin:
+                    type: boolean
+                  note:
+                    type: string
+        '500':
+          description: Server error
+
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        note:
+          type: string
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        role:
+          type: string
+        token:
+          type: string
+    Profile:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        email:
+          type: string
+        ssn:
+          type: string

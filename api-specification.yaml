@@ -1,0 +1,894 @@
+openapi: 3.0.3
+info:
+  title: Enterprise Backend API
+  description: |
+    Comprehensive enterprise-grade backend API with advanced authentication, user management, 
+    e-commerce functionality, payment processing, analytics, and administrative features.
+    
+    This API provides a complete enterprise solution with role-based access control,
+    comprehensive audit logging, and sophisticated business workflows.
+  version: 1.0.0
+  contact:
+    name: Enterprise Development Team
+    email: dev@enterprise.com
+    url: https://github.com/enterprise/backend-api
+
+servers:
+  - url: http://localhost:3001
+    description: Development server
+  - url: https://api.enterprise.com
+    description: Production server
+
+paths:
+  # Root and documentation endpoints
+  /:
+    get:
+      summary: API Root Information
+      tags: [System]
+      security: []
+      responses:
+        '200':
+          description: API information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiInfo'
+
+  /api/docs:
+    get:
+      summary: API Documentation
+      tags: [System]
+      security: []
+      responses:
+        '200':
+          description: API documentation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiDocs'
+
+  # Health check endpoints
+  /api/health:
+    get:
+      summary: Basic Health Check
+      tags: [Health]
+      security: []
+      responses:
+        '200':
+          description: System is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: System is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/health/detailed:
+    get:
+      summary: Detailed Health Check
+      tags: [Health]
+      security: []
+      responses:
+        '200':
+          description: Detailed system health
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailedHealthResponse'
+
+  # Authentication endpoints
+  /api/v1/auth/register:
+    post:
+      summary: User Registration
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistration'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Invalid input
+        '409':
+          description: User already exists
+
+  /api/v1/auth/login:
+    post:
+      summary: User Login
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid credentials
+        '404':
+          description: User not found
+
+  /api/v1/auth/forgot-password:
+    post:
+      summary: Password Reset Request
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+              required: [email]
+      responses:
+        '200':
+          description: Reset token generated
+        '404':
+          description: Email not found
+
+  /api/v1/auth/reset-password:
+    post:
+      summary: Reset Password with Token
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordReset'
+      responses:
+        '200':
+          description: Password reset successful
+        '400':
+          description: Invalid or expired token
+
+  /api/v1/auth/change-password:
+    post:
+      summary: Change Password (Authenticated)
+      tags: [Authentication]
+      security:
+        - BearerAuth: []
+        - StaticBearerAuth: []
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+      responses:
+        '200':
+          description: Password changed successfully
+        '401':
+          description: Invalid current password
+
+  /api/v1/auth/me:
+    get:
+      summary: Get Current User Info
+      tags: [Authentication]
+      security:
+        - BearerAuth: []
+        - StaticBearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: User information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+
+  /api/v1/auth/logout:
+    post:
+      summary: Logout User
+      tags: [Authentication]
+      security:
+        - BearerAuth: []
+        - StaticBearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Logout successful
+
+  # User management endpoints
+  /api/v1/users:
+    get:
+      summary: List Users (Admin/Manager Only)
+      tags: [Users]
+      security:
+        - BearerAuth: []
+        - StaticBearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: department
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Users retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponse'
+
+  /api/v1/users/{userId}:
+    get:
+      summary: Get User Details
+      tags: [Users]
+      security:
+        - BearerAuth: []
+        - StaticBearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetailResponse'
+        '404':
+          description: User not found
+
+    put:
+      summary: Update User Profile
+      tags: [Users]
+      security:
+        - BearerAuth: []
+        - StaticBearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: User updated successfully
+        '403':
+          description: Access denied
+
+    delete:
+      summary: Delete User
+      tags: [Users]
+      security:
+        - BearerAuth: []
+        - StaticBearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User deleted successfully
+        '403':
+          description: Insufficient privileges
+        '404':
+          description: User not found
+
+  # Order management endpoints
+  /api/v1/orders:
+    get:
+      summary: List Orders
+      tags: [Orders]
+      security:
+        - BearerAuth: []
+        - StaticBearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+        - name: userId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Orders retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+
+    post:
+      summary: Create New Order
+      tags: [Orders]
+      security:
+        - BearerAuth: []
+        - StaticBearerAuth: []
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreate'
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+
+  /api/v1/orders/{orderId}:
+    get:
+      summary: Get Order Details
+      tags: [Orders]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetailResponse'
+
+  /api/v1/orders/{orderId}/status:
+    put:
+      summary: Update Order Status
+      tags: [Orders]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  $ref: '#/components/schemas/OrderStatus'
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Order status updated
+
+  /api/v1/orders/{orderId}/cancel:
+    post:
+      summary: Cancel Order
+      tags: [Orders]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Order cancelled successfully
+
+  /api/v1/orders/{orderId}/track:
+    get:
+      summary: Track Order
+      tags: [Orders]
+      security: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order tracking information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderTrackingResponse'
+
+  # Product endpoints
+  /api/v1/products:
+    get:
+      summary: List Products
+      tags: [Products]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: minPrice
+          in: query
+          schema:
+            type: number
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Products retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductListResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from login endpoint
+    StaticBearerAuth:
+      type: http
+      scheme: bearer
+      description: Static bearer token for testing and service-to-service communication
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API key for service authentication
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  schemas:
+    # System schemas
+    ApiInfo:
+      type: object
+      properties:
+        message:
+          type: string
+        version:
+          type: string
+        status:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiDocs:
+      type: object
+      properties:
+        message:
+          type: string
+        version:
+          type: string
+        endpoints:
+          type: object
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+        timestamp:
+          type: string
+          format: date-time
+        uptime:
+          type: number
+        version:
+          type: string
+
+    DetailedHealthResponse:
+      allOf:
+        - $ref: '#/components/schemas/HealthResponse'
+        - type: object
+          properties:
+            checks:
+              type: object
+              properties:
+                database:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                    responseTime:
+                      type: string
+                memory:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                    heapUsed:
+                      type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    # User schemas
+    UserRole:
+      type: string
+      enum: [USER, ADMIN, MANAGER, EMPLOYEE, GUEST]
+
+    UserRegistration:
+      type: object
+      required: [email, username, password, firstName, lastName]
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        password:
+          type: string
+          minLength: 4
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phoneNumber:
+          type: string
+
+    LoginRequest:
+      type: object
+      required: [emailOrUsername, password]
+      properties:
+        emailOrUsername:
+          type: string
+        password:
+          type: string
+
+    PasswordReset:
+      type: object
+      required: [resetToken, newPassword]
+      properties:
+        resetToken:
+          type: string
+        newPassword:
+          type: string
+
+    PasswordChange:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        username:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phoneNumber:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        department:
+          type: string
+        isEmailVerified:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    UserUpdate:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phoneNumber:
+          type: string
+        department:
+          type: string
+
+    AuthResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserProfile'
+        token:
+          type: string
+
+    UserListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserProfile'
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+
+    UserDetailResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        user:
+          allOf:
+            - $ref: '#/components/schemas/UserProfile'
+            - type: object
+              properties:
+                orders:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/OrderSummary'
+
+    # Order schemas
+    OrderStatus:
+      type: string
+      enum: [PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED, REFUNDED]
+
+    OrderCreate:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              productId:
+                type: string
+              quantity:
+                type: integer
+                minimum: 1
+              unitPrice:
+                type: number
+        shippingAddress:
+          type: object
+        billingAddress:
+          type: object
+        paymentMethod:
+          type: string
+
+    OrderSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        orderNumber:
+          type: string
+        totalAmount:
+          type: number
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        orderDate:
+          type: string
+          format: date-time
+
+    OrderResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        order:
+          $ref: '#/components/schemas/OrderDetail'
+
+    OrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/OrderSummary'
+        - type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/UserProfile'
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  productId:
+                    type: string
+                  productName:
+                    type: string
+                  quantity:
+                    type: integer
+                  unitPrice:
+                    type: number
+                  totalPrice:
+                    type: number
+
+    OrderListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+
+    OrderDetailResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        order:
+          $ref: '#/components/schemas/OrderDetail'
+
+    OrderTrackingResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        order:
+          type: object
+          properties:
+            id:
+              type: string
+            orderNumber:
+              type: string
+            currentStatus:
+              $ref: '#/components/schemas/OrderStatus'
+        trackingEvents:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date-time
+              status:
+                type: string
+              description:
+                type: string
+
+    # Product schemas
+    Product:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        category:
+          type: string
+        stockQuantity:
+          type: integer
+        isActive:
+          type: boolean
+
+    ProductListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+
+    # Common schemas
+    PaginationInfo:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+
+tags:
+  - name: System
+    description: System information and documentation endpoints
+  - name: Health
+    description: Health check and monitoring endpoints
+  - name: Authentication
+    description: User authentication and session management
+  - name: Users
+    description: User management and profile operations
+  - name: Orders
+    description: Order management and tracking
+  - name: Products
+    description: Product catalog and inventory
